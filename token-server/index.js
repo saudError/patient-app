@@ -108,8 +108,8 @@ async function handler(req, res) {
     channelName,
     uid,
     RtcRole.PUBLISHER,
-    privilegeExpiredTs,
-    privilegeExpiredTs
+    ttlSeconds,
+    ttlSeconds
   );
 
   return sendJson(res, 200, {
