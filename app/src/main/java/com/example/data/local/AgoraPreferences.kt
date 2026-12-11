@@ -19,7 +19,8 @@ data class AgoraSavedConfig(
     val appId: String = "",
     val tempToken: String = "",
     val channelOverride: String = "",
-    val uidOverride: Int? = null
+    val uidOverride: Int? = null,
+    val tokenServerUrl: String = ""
 )
 
 class AgoraPreferences(private val context: Context) {
@@ -27,6 +28,7 @@ class AgoraPreferences(private val context: Context) {
     private val keyTempToken = stringPreferencesKey("agora_temp_token")
     private val keyChannelOverride = stringPreferencesKey("agora_channel_override")
     private val keyUidOverride = stringPreferencesKey("agora_uid_override")
+    private val keyTokenServerUrl = stringPreferencesKey("agora_token_server_url")
 
     val configFlow: Flow<AgoraSavedConfig> = context.applicationContext.agoraDataStore.data.map { prefs ->
         val buildAppId = BuildConfig.AGORA_APP_ID
@@ -40,11 +42,18 @@ class AgoraPreferences(private val context: Context) {
             parsed != null && parsed.appId.isNotBlank() -> parsed.appId
             else -> storedAppId
         }
+        val buildTokenServer = BuildConfig.AGORA_TOKEN_SERVER_URL
+            .takeIf { it.isNotBlank() && it != "YOUR_AGORA_TOKEN_SERVER_URL" }
+            ?.trim()
+            ?.trimEnd('/')
+            .orEmpty()
+        val storedTokenServer = prefs[keyTokenServerUrl]?.trim()?.trimEnd('/').orEmpty()
         AgoraSavedConfig(
             appId = healedAppId,
             tempToken = storedToken,
             channelOverride = prefs[keyChannelOverride]?.trim().orEmpty(),
-            uidOverride = prefs[keyUidOverride]?.trim()?.toIntOrNull()
+            uidOverride = prefs[keyUidOverride]?.trim()?.toIntOrNull(),
+            tokenServerUrl = buildTokenServer.ifBlank { storedTokenServer }
         )
     }
 
@@ -54,7 +63,8 @@ class AgoraPreferences(private val context: Context) {
         appId: String,
         tempToken: String,
         channelOverride: String = "",
-        uidOverride: Int? = null
+        uidOverride: Int? = null,
+        tokenServerUrl: String = ""
     ) {
         context.applicationContext.agoraDataStore.edit { prefs ->
             val cleanToken = AgoraTokenInspector.sanitizeToken(tempToken)
@@ -73,6 +83,7 @@ class AgoraPreferences(private val context: Context) {
             } else {
                 prefs.remove(keyUidOverride)
             }
+            prefs[keyTokenServerUrl] = tokenServerUrl.trim().trimEnd('/')
         }
     }
 }

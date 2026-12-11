@@ -296,6 +296,9 @@ fun AgoraVideoCallScreen(
             var uidInput by remember(savedAgoraConfig.uidOverride) {
                 mutableStateOf(savedAgoraConfig.uidOverride?.toString() ?: "")
             }
+            var tokenServerInput by remember(savedAgoraConfig.tokenServerUrl) {
+                mutableStateOf(savedAgoraConfig.tokenServerUrl)
+            }
 
             Surface(
                 color = Color(0xF5152024),
@@ -439,6 +442,25 @@ fun AgoraVideoCallScreen(
                         )
                     }
 
+                    OutlinedTextField(
+                        value = tokenServerInput,
+                        onValueChange = { tokenServerInput = it.trim() },
+                        label = { Text("Token Server URL (optional)") },
+                        placeholder = { Text("https://your-token-server.onrender.com") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF77D8B8),
+                            unfocusedBorderColor = Color(0xFF4A5E6D),
+                            focusedLabelColor = Color(0xFF77D8B8),
+                            unfocusedLabelColor = Color(0xFFB4C7C0)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("agora_token_server_input")
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -457,7 +479,10 @@ fun AgoraVideoCallScreen(
                         }
                         Button(
                             onClick = {
-                                if (booking != null && appIdInput.isNotBlank() && hasMediaPermissions) {
+                                if (booking != null &&
+                                    (appIdInput.isNotBlank() || tokenServerInput.isNotBlank()) &&
+                                    hasMediaPermissions
+                                ) {
                                     showConfigEditor = false
                                     val bookingDefaultChannel = booking.videoChannelName.ifBlank { "hc_room_${booking.id}" }
                                     val customChannel = channelInput.trim().takeIf { it != bookingDefaultChannel }.orEmpty()
@@ -467,13 +492,14 @@ fun AgoraVideoCallScreen(
                                         tempToken = tempTokenInput,
                                         channelOverride = customChannel,
                                         uidOverride = uidInput.toIntOrNull(),
+                                        tokenServerUrl = tokenServerInput,
                                         booking = booking,
                                         localSurface = localSurface,
                                         remoteSurface = remoteSurface
                                     )
                                 }
                             },
-                            enabled = appIdInput.isNotBlank() && booking != null,
+                            enabled = (appIdInput.isNotBlank() || tokenServerInput.isNotBlank()) && booking != null,
                             modifier = Modifier
                                 .weight(1.4f)
                                 .testTag("agora_save_join_button")

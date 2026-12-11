@@ -30,6 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 interface RtcEngineInterface {
     fun enableVideo(): Int
@@ -91,7 +94,8 @@ class VideoCallRepository(
         }
         RtcEngineAdapter(RtcEngine.create(config))
     },
-    private val cloudTokenFetcher: (suspend (String) -> AgoraCallCredentials)? = null
+    private val cloudTokenFetcher: (suspend (String) -> AgoraCallCredentials)? = null,
+    private val tokenServerUrlProvider: () -> String = { BuildConfig.AGORA_TOKEN_SERVER_URL }
 ) {
     private val _callState = MutableStateFlow<AgoraCallState>(AgoraCallState.Idle)
     val callState: StateFlow<AgoraCallState> = _callState.asStateFlow()
@@ -117,6 +121,7 @@ class VideoCallRepository(
     private var activeBookingId: String = ""
     private var activeChannelName: String = ""
     private var activeAppId: String = ""
+    private var activeTokenServerUrl: String = ""
 
     internal fun currentEventHandlerForTest(): IRtcEngineEventHandler? = activeEventHandler
 
@@ -139,14 +144,27 @@ class VideoCallRepository(
         _callState.value = AgoraCallState.FetchingToken
         remoteSurfaceView = remoteSurface
 
-        // 1. Try Firebase Cloud Function token server first; if unavailable, fall back to saved App ID + Temp Token / Testing Mode.
+        val saved = agoraPreferences?.getEffectiveConfig() ?: AgoraSavedConfig()
+        val requestedChannel = saved.channelOverride.ifBlank { fallbackChannel }
+        val requestedServerUid = saved.uidOverride ?: 1001
+        val effectiveTokenServerUrl = normalizeTokenServerUrl(
+            saved.tokenServerUrl.ifBlank { tokenServerUrlProvider() }
+        )
+        activeTokenServerUrl = effectiveTokenServerUrl
+
+        // 1. Try free HTTP Token Server (if configured) or Firebase Cloud Function token server;
+        //    if unavailable, fall back to saved App ID + Temp Token / Testing Mode.
         val cloudCredentials = runCatching {
-            cloudTokenFetcher?.invoke(booking.id) ?: fetchAgoraCredentials(booking.id)
+            resolveServerCredentials(
+                bookingId = booking.id,
+                channelName = requestedChannel,
+                uid = requestedServerUid,
+                tokenServerUrl = effectiveTokenServerUrl
+            )
         }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull()
 
-        val saved = agoraPreferences?.getEffectiveConfig() ?: AgoraSavedConfig()
         val sanitizedSavedToken = AgoraTokenInspector.sanitizeToken(saved.tempToken)
         val parsedFallbackToken = if (cloudCredentials == null && sanitizedSavedToken.isNotBlank()) {
             AgoraTokenInspector.parseToken007(sanitizedSavedToken)
@@ -154,7 +172,6 @@ class VideoCallRepository(
             null
         }
 
-        val requestedChannel = saved.channelOverride.ifBlank { fallbackChannel }
         val tokenMatchesChannel = parsedFallbackToken == null ||
             parsedFallbackToken.channelName.isBlank() ||
             parsedFallbackToken.channelName == requestedChannel
@@ -296,8 +313,12 @@ class VideoCallRepository(
                     tokenRenewalJob?.cancel()
                     tokenRenewalJob = sessionScope.launch {
                         val renewed = runCatching {
-                            cloudTokenFetcher?.invoke(activeBookingId)
-                                ?: fetchAgoraCredentials(activeBookingId)
+                            resolveServerCredentials(
+                                bookingId = activeBookingId,
+                                channelName = activeChannelName,
+                                uid = if (localJoinedUid > 0) localJoinedUid else 1001,
+                                tokenServerUrl = activeTokenServerUrl
+                            )
                         }.getOrNull()
                         if (renewed != null && renewed.token.isNotBlank()) {
                             rtcEngine?.renewToken(renewed.token)
@@ -435,6 +456,99 @@ class VideoCallRepository(
                 e.localizedMessage ?: "Video engine initialization failed."
             )
         }
+    }
+
+    private fun normalizeTokenServerUrl(raw: String): String {
+        val cleaned = raw.trim().trimEnd('/')
+        if (cleaned.isBlank() || cleaned == "YOUR_AGORA_TOKEN_SERVER_URL") return ""
+        return if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) cleaned else ""
+    }
+
+    private suspend fun resolveServerCredentials(
+        bookingId: String,
+        channelName: String,
+        uid: Int,
+        tokenServerUrl: String
+    ): AgoraCallCredentials {
+        cloudTokenFetcher?.let { return it.invoke(bookingId) }
+        if (tokenServerUrl.isNotBlank()) {
+            return fetchTokenFromHttpServer(tokenServerUrl, channelName, uid, bookingId)
+        }
+        return fetchAgoraCredentials(bookingId)
+    }
+
+    private suspend fun fetchTokenFromHttpServer(
+        baseUrl: String,
+        channelName: String,
+        uid: Int,
+        bookingId: String
+    ): AgoraCallCredentials = withContext(ioDispatcher) {
+        val endpoint = if (baseUrl.endsWith("/rtcToken") || baseUrl.endsWith("/api/rtc-token")) {
+            baseUrl
+        } else {
+            "$baseUrl/rtcToken"
+        }
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8000
+            readTimeout = 8000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            val payload = buildString {
+                append('{')
+                append("\"channelName\":\"").append(escapeJson(channelName)).append("\",")
+                append("\"uid\":").append(uid).append(',')
+                append("\"role\":\"patient\",")
+                append("\"bookingId\":\"").append(escapeJson(bookingId)).append("\"")
+                append('}')
+            }
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val bodyText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Token server HTTP $code: $bodyText")
+            }
+
+            val token = extractJsonString(bodyText, "token")
+            if (token.isBlank()) {
+                throw IllegalStateException("Token server response did not contain a token.")
+            }
+            val appId = extractJsonString(bodyText, "appId").ifBlank { BuildConfig.AGORA_APP_ID }
+            val resolvedChannel = extractJsonString(bodyText, "channelName").ifBlank { channelName }
+            val resolvedUid = extractJsonLong(bodyText, "uid")?.toInt() ?: uid
+            val expiresAt = extractJsonLong(bodyText, "expiresAt") ?: 0L
+
+            AgoraCallCredentials(
+                token = token,
+                appId = appId,
+                channelName = resolvedChannel,
+                uid = resolvedUid,
+                expiresAt = expiresAt
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun escapeJson(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+    private fun extractJsonString(json: String, key: String): String {
+        val match = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").find(json)
+        return match?.groupValues?.getOrNull(1)
+            ?.replace("\\\"", "\"")
+            ?.replace("\\\\", "\\")
+            ?.trim()
+            .orEmpty()
+    }
+
+    private fun extractJsonLong(json: String, key: String): Long? {
+        val match = Regex("\"${Regex.escape(key)}\"\\s*:\\s*(-?\\d+)").find(json)
+        return match?.groupValues?.getOrNull(1)?.toLongOrNull()
     }
 
     private suspend fun fetchAgoraCredentials(bookingId: String): AgoraCallCredentials {

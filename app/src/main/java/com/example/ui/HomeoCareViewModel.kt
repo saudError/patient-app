@@ -618,12 +618,13 @@ class HomeoCareViewModel(
         tempToken: String,
         channelOverride: String = "",
         uidOverride: Int? = null,
+        tokenServerUrl: String = "",
         booking: Booking,
         localSurface: SurfaceView,
         remoteSurface: SurfaceView
     ) {
         viewModelScope.launch {
-            agoraPreferences.saveConfig(appId, tempToken, channelOverride, uidOverride)
+            agoraPreferences.saveConfig(appId, tempToken, channelOverride, uidOverride, tokenServerUrl)
             videoCallRepository.joinConsultation(context, booking, localSurface, remoteSurface)
         }
     }

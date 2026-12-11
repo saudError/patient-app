@@ -210,4 +210,51 @@ class VideoCallRepositoryTest {
         assertTrue(fakeEngine.callOrder.containsAll(listOf("stopPreview", "leaveChannel", "destroy")))
         assertTrue(repo.callState.value is AgoraCallState.Ended)
     }
+
+    @Test
+    fun httpTokenServer_fetchesInitialAndRenewedTokens() = runTest {
+        val fakeEngine = FakeRtcEngine()
+        var requestCount = 0
+        val server = com.sun.net.httpserver.HttpServer.create(
+            java.net.InetSocketAddress("127.0.0.1", 0),
+            0
+        )
+        server.createContext("/rtcToken") { exchange ->
+            requestCount++
+            val token = if (requestCount == 1) "007httpInitial" else "007httpRenewed"
+            val json = """
+                {"token":"$token","appId":"0123456789abcdef0123456789abcdef","channelName":"hc_room_bk_http","uid":1001,"expiresAt":1900000000}
+            """.trimIndent().toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, json.size.toLong())
+            exchange.responseBody.use { it.write(json) }
+        }
+        server.start()
+
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val repo = VideoCallRepository(
+                ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+                engineFactory = { _, _, _ -> fakeEngine },
+                tokenServerUrlProvider = { baseUrl }
+            )
+
+            val booking = Booking(
+                id = "bk_http",
+                consultationType = "ONLINE",
+                status = "ACCEPTED",
+                videoChannelName = "hc_room_bk_http"
+            )
+
+            repo.joinConsultation(context = null, booking = booking, localSurface = null, remoteSurface = null)
+            assertEquals("007httpInitial", fakeEngine.joinedToken)
+            assertEquals("hc_room_bk_http", fakeEngine.joinedChannel)
+            assertEquals(1001, fakeEngine.joinedUid)
+
+            repo.currentEventHandlerForTest()!!.onTokenPrivilegeWillExpire("007httpInitial")
+            assertEquals("007httpRenewed", fakeEngine.renewedToken)
+        } finally {
+            server.stop(0)
+        }
+    }
 }
