@@ -1,0 +1,6 @@
+{
+  "name": "HomeoCare",
+  "description": "Natural homeopathic healthcare app for discovering verified specialists, booking clinic visits, video consultations, and lab checkups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,284 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Shared root user identity and role routing across Patient and Doctor/Lab Partner apps.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["PATIENT", "DOCTOR", "LAB_PARTNER"] },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "fcmToken": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "role", "name", "createdAt", "updatedAt"]
+    },
+    "PatientProfile": {
+      "title": "PatientProfile",
+      "description": "Private patient profile including dynamic GPS coordinates for nearby clinic search.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other", ""] },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "cityArea": { "type": "string" },
+        "currentLatitude": { "type": "number" },
+        "currentLongitude": { "type": "number" },
+        "medicalHistory": { "type": "string" },
+        "fcmToken": { "type": "string" },
+        "locationUpdatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "age", "gender", "createdAt", "updatedAt"]
+    },
+    "DoctorProfile": {
+      "title": "DoctorProfile",
+      "description": "Registered doctor profile with static clinic coordinates set manually by the doctor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "qualifications": { "type": "string" },
+        "specialization": { "type": "string" },
+        "shortTags": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "regNumber": { "type": "string" },
+        "about": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "clinicName": { "type": "string" },
+        "clinicAddress": { "type": "string" },
+        "cityArea": { "type": "string" },
+        "clinicLatitude": { "type": "number" },
+        "clinicLongitude": { "type": "number" },
+        "feePhysical": { "type": "integer" },
+        "feeOnline": { "type": "integer" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "availableToday": { "type": "boolean" },
+        "supportsPhysical": { "type": "boolean" },
+        "supportsOnline": { "type": "boolean" },
+        "specializations": { "type": "array" },
+        "availableSlots": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "qualifications", "specialization", "clinicName", "clinicAddress", "clinicLatitude", "clinicLongitude", "feePhysical", "feeOnline", "verified", "createdAt", "updatedAt"]
+    },
+    "DoctorReview": {
+      "title": "DoctorReview",
+      "description": "Patient feedback attached to a doctor profile.",
+      "type": "object",
+      "properties": {
+        "doctorId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["doctorId", "patientId", "patientName", "rating", "comment", "createdAt"]
+    },
+    "DoctorAvailabilitySlot": {
+      "title": "DoctorAvailabilitySlot",
+      "description": "Atomic slot lock preventing double booking for a doctor/date/time.",
+      "type": "object",
+      "properties": {
+        "doctorId": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "booked": { "type": "boolean" },
+        "bookingId": { "type": "string" },
+        "lockedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["doctorId", "dateLabel", "timeSlot", "booked", "bookingId", "lockedByUid", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Appointment request created by patient, manually accepted or rejected by doctor.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "patientAge": { "type": "integer" },
+        "patientGender": { "type": "string" },
+        "patientPhone": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "doctorPhotoUrl": { "type": "string" },
+        "doctorQualifications": { "type": "string" },
+        "doctorSpecialization": { "type": "string" },
+        "consultationType": { "type": "string", "enum": ["ONLINE", "PHYSICAL"] },
+        "clinicName": { "type": "string" },
+        "clinicAddress": { "type": "string" },
+        "clinicLatitude": { "type": "number" },
+        "clinicLongitude": { "type": "number" },
+        "appointmentDate": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "slotKey": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "medicalHistory": { "type": "string" },
+        "attachmentUrls": { "type": "array" },
+        "consultationFee": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["DEMO_PAID", "REFUNDED", "UNPAID"] },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED", "COMPLETED"] },
+        "videoChannelName": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["patientId", "doctorId", "patientName", "doctorName", "consultationType", "clinicName", "clinicAddress", "clinicLatitude", "clinicLongitude", "appointmentDate", "timeSlot", "slotKey", "symptoms", "consultationFee", "paymentStatus", "paymentMethod", "status", "videoChannelName", "createdAt", "updatedAt"]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Homeopathic prescription authored by a doctor for a patient.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "title": { "type": "string" },
+        "remedies": { "type": "string" },
+        "dosage": { "type": "string" },
+        "notes": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["patientId", "doctorId", "doctorName", "title", "remedies", "dosage", "createdAt", "updatedAt"]
+    },
+    "MedicalReport": {
+      "title": "MedicalReport",
+      "description": "Patient-uploaded or Lab-uploaded medical report and prior prescriptions.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "uploadedByUid": { "type": "string" },
+        "uploaderRole": { "type": "string", "enum": ["PATIENT", "LAB_PARTNER", "DOCTOR"] },
+        "bookingId": { "type": "string" },
+        "labBookingId": { "type": "string" },
+        "title": { "type": "string" },
+        "reportType": { "type": "string", "enum": ["PRESCRIPTION", "LAB_REPORT", "OTHER"] },
+        "fileUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["patientId", "uploadedByUid", "uploaderRole", "title", "reportType", "fileUrl", "fileName", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User notification entry synced alongside FCM push notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "title", "message", "type", "read", "createdAt", "updatedAt"]
+    },
+    "LabPartner": {
+      "title": "LabPartner",
+      "description": "Registered diagnostic lab partner offering checkups and home pickups.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "cityArea": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "verified": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "address", "latitude", "longitude", "verified", "createdAt"]
+    },
+    "LabBooking": {
+      "title": "LabBooking",
+      "description": "Shared lab test booking between Patient and Lab Partner apps.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "labPartnerId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "patientPhone": { "type": "string" },
+        "patientAddress": { "type": "string" },
+        "labName": { "type": "string" },
+        "testName": { "type": "string" },
+        "fee": { "type": "integer" },
+        "pickupDate": { "type": "string" },
+        "pickupSlot": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["DEMO_PAID", "REFUNDED", "UNPAID"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "SAMPLE_COLLECTED", "COMPLETED", "CANCELLED"] },
+        "reportUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["patientId", "labPartnerId", "patientName", "labName", "testName", "fee", "pickupDate", "pickupSlot", "paymentStatus", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Root user role & FCM token document owned by the authenticated user."
+    },
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientProfile" },
+      "description": "Private patient profile including dynamic currentLatitude and currentLongitude."
+    },
+    "/doctors/{doctorId}": {
+      "schema": { "$ref": "#/entities/DoctorProfile" },
+      "description": "Registered doctors with static clinicLatitude and clinicLongitude."
+    },
+    "/doctors/{doctorId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/DoctorReview" },
+      "description": "Verified patient reviews for a doctor."
+    },
+    "/doctorAvailability/{slotKey}": {
+      "schema": { "$ref": "#/entities/DoctorAvailabilitySlot" },
+      "description": "Atomic time-slot reservation locks to prevent double booking."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Shared patient-doctor consultation bookings with PENDING->ACCEPTED/REJECTED lifecycle."
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/Prescription" },
+      "description": "Digital prescriptions issued by doctors for patients."
+    },
+    "/medicalReports/{reportId}": {
+      "schema": { "$ref": "#/entities/MedicalReport" },
+      "description": "Uploaded prescriptions and diagnostic reports shared between patient, doctor, and lab."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Per-user notifications for booking updates, calls, prescriptions, and reports."
+    },
+    "/labPartners/{labId}": {
+      "schema": { "$ref": "#/entities/LabPartner" },
+      "description": "Registered diagnostic lab partners for the future Lab Partner app."
+    },
+    "/labBookings/{labBookingId}": {
+      "schema": { "$ref": "#/entities/LabBooking" },
+      "description": "Lab checkup bookings shared with Lab Partner app."
+    }
+  }
+}

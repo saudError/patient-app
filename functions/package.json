@@ -1,0 +1,13 @@
+{
+  "name": "homeocare-functions",
+  "description": "Firebase Cloud Functions for HomeoCare Patient & Doctor/Lab Apps (Agora tokens + FCM notifications + atomic booking workflows)",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "agora-token": "^2.0.5",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
